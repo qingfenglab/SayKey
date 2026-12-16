@@ -21,7 +21,9 @@ if (-not $AndroidOnly) {
     $compile = @('/nologo','/codepage:65001','/optimize+')
     Invoke-SayKeyTool $csc ($compile + @('/out:build\IconGen.exe','tools\IconGen.cs'))
     Invoke-SayKeyTool "$work\IconGen.exe" @("$work\SayKey.ico")
-    Invoke-SayKeyTool $csc ($compile + @('/target:winexe','/win32icon:build\SayKey.ico','/out:out\SayKey.exe','windows\*.cs'))
+    if ($DesktopOnly) {
+        Invoke-SayKeyTool $csc ($compile + @('/target:winexe','/win32icon:build\SayKey.ico','/out:out\SayKey.exe','windows\*.cs'))
+    }
     Invoke-SayKeyTool $csc ($compile + @('/out:build\ProtocolCheck.exe','windows\Protocol.cs','windows\Audio.cs','windows\PasteGuard.cs','tests\ProtocolCheck.cs'))
     Invoke-SayKeyTool "$work\ProtocolCheck.exe" @()
     Invoke-SayKeyTool $csc ($compile + @('/out:build\RadioCheck.exe','windows\Bluetooth.cs','windows\Protocol.cs','tests\RadioCheck.cs'))
@@ -64,4 +66,10 @@ try {
 } finally { Remove-Item Env:SAYKEY_SIGNING_PASS -ErrorAction SilentlyContinue }
 Invoke-SayKeyTool "$Jdk\bin\java.exe" @('-jar',"$bt\lib\apksigner.jar",'verify','--verbose',"$dist\SayKey.apk")
 Invoke-SayKeyTool "$bt\aapt2.exe" @('dump','permissions',"$dist\SayKey.apk")
+if (-not $AndroidOnly) {
+    # Embed only the matching, verified phone app. Keep driver installers external.
+    Invoke-SayKeyTool $csc ($compile + @('/target:winexe','/win32icon:build\SayKey.ico','/resource:out\SayKey.apk,SayKey.apk','/out:out\SayKey.exe','windows\*.cs'))
+    Invoke-SayKeyTool $csc ($compile + @('/main:SayKey.SetupCheck','/out:build\SetupCheck.exe','windows\*.cs','tests\SetupCheck.cs'))
+    Invoke-SayKeyTool "$work\SetupCheck.exe" @()
+}
 Get-ChildItem -Path "$dist\SayKey.*" -File | Select-Object Name,Length
