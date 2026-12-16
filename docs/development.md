@@ -20,9 +20,11 @@
 ./build.ps1 -Sdk 'D:\Android\Sdk' -Jdk 'D:\Java\jdk-17'
 ~~~
 
-产物在 out。仅构建 Windows 端可加 -DesktopOnly。首次构建的 Android 签名密钥和受 Windows DPAPI 保护的口令放在本机用户的 LocalAppData/SayKey/signing 下，未打进源码包。后续覆盖安装应保留原密钥。不同电脑生成的签名默认不相同。
+产物在 out。完整构建会校验手机包签名，再把同一份 APK 嵌入 Windows 程序。仅构建 Windows 端可加 -DesktopOnly，这时向导提供手机端下载链接。首次构建的 Android 签名密钥和受 Windows DPAPI 保护的口令放在本机用户的 LocalAppData/SayKey/signing 下，未打进源码包。后续覆盖安装应保留原密钥。不同电脑生成的签名默认不相同。
 
 ## 检查
+
+- 完整构建会运行 tests/SetupCheck.cs，检查声卡端口名称和内嵌 APK 的 SHA-256。执行 `build\SetupCheck.exe --preview` 可检查安装向导在四种缩放比例下的布局。向导只读检查启用的音频设备，不更改系统默认麦克风。驱动和输入法由用户从官网单独下载安装。
 
 - 构建时执行 tests/ProtocolCheck.cs，覆盖认证、收音、帧、断开、繁忙、错误顺序、按键映射、重复点击和部分按键发送失败后的释放。测试使用模拟键盘。
 - 先点「退出接收」完全退出，再启动 build/RadioCheck.exe，检查本机蓝牙服务发布和清理。tests/WindowCheck.cs 在有蓝牙适配器的 Windows 电脑上检查关窗、托盘还原、最小化、重复打开与两种主动退出方式。
