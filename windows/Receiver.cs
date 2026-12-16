@@ -95,7 +95,8 @@ namespace SayKey {
             ActionAt("蓝牙设置",26,421,109,delegate{Process.Start("ms-settings:bluetooth");});
             ActionAt("忘记手机",148,421,109,Forget);
             ActionAt("退出接收",270,421,118,ExitReceiver);
-            TextAt("点 × 或最小化会收进托盘，蓝牙继续接收。",8.8f,26,468,366,32,muted);
+            ActionAt("安装向导",26,469,109,OpenGuide);
+            TextAt("关闭窗口后仍在托盘接收。",8.8f,148,469,242,36,muted);
             tray=new NotifyIcon{Icon=Icon,Text="语键 · 蓝牙收音",Visible=true};
             tray.MouseClick+=delegate(object sender,MouseEventArgs e) {
                 if(e.Button==MouseButtons.Left) Restore(); };
@@ -106,6 +107,15 @@ namespace SayKey {
             Resize+=delegate{if(WindowState==FormWindowState.Minimized) Hide();};
             worker=new Thread(Run) {IsBackground=true,Name="SayKey RFCOMM"};
             Shown+=delegate{worker.Start();};
+        }
+        FirstRun guide;
+        void OpenGuide() {
+            if(guide!=null&&!guide.IsDisposed){guide.Activate();return;}
+            guide=new FirstRun(dataDir);
+            guide.Show(this);
+        }
+        internal void OfferGuide() {
+            if(!FirstRun.Completed(dataDir)) OpenGuide();
         }
         void Restore() {Show(); WindowState=FormWindowState.Normal; Activate();}
         void ExitReceiver() {exitRequested=true; Close();}
@@ -226,7 +236,10 @@ namespace SayKey {
                 if(!owner){PostMessage((IntPtr)0xffff,ActivateMessage,IntPtr.Zero,IntPtr.Zero);return;}
                 SetProcessDPIAware();
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new Receiver());
+                using(var receiver=new Receiver()) {
+                    receiver.Shown+=delegate { receiver.OfferGuide(); };
+                    Application.Run(receiver);
+                }
             }
         }
     }

@@ -55,11 +55,23 @@ namespace SayKey {
             void ReleaseBuffer(uint count,uint flags);
         }
         static void Release(object o){if(o!=null) Marshal.ReleaseComObject(o);}
-        static IAudioClient OpenCable() {
+        internal static bool MatchesPort(int flow,string name) {
+            string prefix=flow==0?"CABLE Input (VB-Audio":"CABLE Output (VB-Audio";
+            return name!=null && name.StartsWith(prefix,StringComparison.OrdinalIgnoreCase);
+        }
+        // Read both endpoints without opening a stream or changing the default microphone.
+        internal static int Probe() {
+            bool playback,recording;
+            FindPort(0,false,out playback);
+            FindPort(1,false,out recording);
+            return (playback?1:0) | (recording?2:0);
+        }
+        static IAudioClient FindPort(int flow,bool activate,out bool present) {
+            present=false;
             IDevices devices=(IDevices)new Enumerator();
             ICollection endpoints=null;
             try {
-                devices.EnumAudioEndpoints(0,1,out endpoints);
+                devices.EnumAudioEndpoints(flow,1,out endpoints);
                 uint count; endpoints.GetCount(out count);
                 var key=new PropertyKey {set=new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"),key=14};
                 for(uint i=0;i<count;i++) {
@@ -70,14 +82,17 @@ namespace SayKey {
                         endpoints.Item(i,out device); device.OpenPropertyStore(0,out props);
                         props.GetValue(ref key,out value);
                         string name=value.type==31 ? Marshal.PtrToStringUni(value.value) : "";
-                        if(!name.StartsWith("CABLE Input (VB-Audio",StringComparison.OrdinalIgnoreCase)) continue;
+                        if(!MatchesPort(flow,name)) continue;
+                        present=true;
+                        if(!activate)return null;
                         Guid id=typeof(IAudioClient).GUID; object client;
                         device.Activate(ref id,23,IntPtr.Zero,out client);
                         return (IAudioClient)client;
                     } finally {PropVariantClear(ref value);Release(props);Release(device);}
                 }
             } finally {Release(endpoints);Release(devices);}
-            throw new IOException("找不到 VB-CABLE 的 CABLE Input。");
+            if(activate) throw new IOException("找不到 VB-CABLE 的 CABLE Input。");
+            return null;
         }
         IAudioClient client;
         IRender render;
@@ -85,7 +100,8 @@ namespace SayKey {
         bool started;
         public Cable() {
             try {
-                client=OpenCable();
+                bool found;
+                client=FindPort(0,true,out found);
                 var fmt=new Format {tag=1,channels=2,rate=48000,bytesPerSecond=192000,align=4,bits=16};
                 // Shared format conversion lets Windows handle a different cable mix format.
                 client.Initialize(0,0x88000000u,1800000,0,ref fmt,IntPtr.Zero);
